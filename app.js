@@ -221,7 +221,16 @@ function showCar() {
   box.append(el('p', car.seen_at ? `Last heard ${ago(Date.parse(car.seen_at))}.` : 'Linked, but it hasn’t been online yet.'));
   if (at) box.append(el('p', `Last position ${ago(at.time_ms)}.`));
   box.append(el('p', 'Trips are saved in the car first and upload when it has internet.'));
+  $('#report').hidden = !report();
 }
+
+// the car sends its report for a few minutes only, so the page keeps the last one
+const report = () => { const now = car?.state?.report; if (now) localStorage.setItem('report', now); return now || localStorage.getItem('report'); };
+$('#report').onclick = async (e) => {
+  const b = e.currentTarget;
+  try { await navigator.clipboard.writeText(report()); b.textContent = 'Copied'; } catch { b.textContent = 'Copying isn’t allowed here'; }
+  setTimeout(() => { b.textContent = 'Copy fault report'; }, 2500);
+};
 
 const why = (text) => {
   $('#sheet').hidden = true; $('#login').hidden = false; $('#why').textContent = text;
