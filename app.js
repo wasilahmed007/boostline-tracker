@@ -72,7 +72,8 @@ function fit(points) {
 
 const whole = (n) => Math.round(n).toLocaleString('en');
 const minutes = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`);
-const clock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const hours24 = () => localStorage.getItem('hours24') === 'yes';
+const clock = (ms) => new Date(ms).toLocaleTimeString(hours24() ? 'en-GB' : 'en-US', { hour: 'numeric', minute: '2-digit', hour12: !hours24() });
 function day(ms) {
   const d = new Date(ms), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / 864e5);
   return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -222,6 +223,7 @@ function showCar() {
   if (at) box.append(el('p', `Last position ${ago(at.time_ms)}.`));
   box.append(el('p', 'Trips are saved in the car first and upload when it has internet.'));
   $('#report').hidden = !report();
+  $('#hours').textContent = hours24() ? 'Use 12-hour times' : 'Use 24-hour times';
 }
 
 // the car sends its report for a few minutes only, so the page keeps the last one
@@ -231,6 +233,8 @@ $('#report').onclick = async (e) => {
   try { await navigator.clipboard.writeText(report()); b.textContent = 'Copied'; } catch { b.textContent = 'Copying isn’t allowed here'; }
   setTimeout(() => { b.textContent = 'Copy fault report'; }, 2500);
 };
+
+$('#hours').onclick = () => { localStorage.setItem('hours24', hours24() ? 'no' : 'yes'); showNow(); showTrips(); showCar(); };
 
 const why = (text) => {
   $('#sheet').hidden = true; $('#login').hidden = false; $('#why').textContent = text;
