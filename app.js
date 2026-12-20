@@ -181,12 +181,12 @@ async function refresh() {
   clearTimeout(timer);
   try {
     const [first] = await call('cars?select=id,name,state,seen_at&order=seen_at.desc.nullslast&limit=1');
-    if (!first) { why('No car is linked yet. In the car, open Settings and scan the code under “Trips on your phone”.'); return; }
+    if (!first) { why('You’re signed in, but no car is linked yet.'); return; }
     car = first;
     const was = trips[0]?.id;
     trips = await call(`trips?select=*&car=eq.${car.id}&order=start_ms.desc&limit=300`);
     if (picked == null && was !== trips[0]?.id) points = [];
-    $('#sheet').hidden = false; showNow(); showTrips(); showService(); await extend();
+    $('#sheet').hidden = false; $('#claim').hidden = true; $('#login').hidden = true; showNow(); showTrips(); showService(); showCar(); await extend();
     if (!refresh.done) { refresh.done = true; const at = car.state?.position; if (at && !driving()) map.jumpTo({ center: [at.lon, at.lat], zoom: 14, padding: room() }); }
   } catch (e) {
     if (e.status === 400 || e.status === 401 || e.status === 403) { keep(null); start(); return; }
@@ -213,27 +213,77 @@ for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => {
   if (!wideScreen()) sheet(true);
 };
 $('#find').onclick = () => { const at = car?.state?.position; if (!at) return; if (picked != null) pick(null); follow = true; map.easeTo({ center: [at.lon, at.lat], zoom: 15, padding: room() }); };
-$('#out').onclick = () => { fetch(`${url}/auth/v1/logout`, { method: 'POST', headers: { apikey: key, Authorization: `Bearer ${session.access}` } }).catch(() => {}); keep(null); location.reload(); };
+const signOut = () => { fetch(`${url}/auth/v1/logout`, { method: 'POST', headers: { apikey: key, Authorization: `Bearer ${session.access}` } }).catch(() => {}); keep(null); location.reload(); };
+$('#out').onclick = $('#leave').onclick = signOut;
 
-const why = (text) => { $('#sheet').hidden = true; $('#login').hidden = false; $('#why').textContent = text; for (const e of document.querySelectorAll('#login label, #login button')) e.hidden = !!session; };
-const code = () => sessionStorage.getItem('code');
-function start() {
-  const scanned = location.hash.match(/^#car=([0-9a-f]{48})$/);
-  // out of the address bar at once, so it isn't kept in the history or shared by accident
-  if (scanned) { sessionStorage.setItem('code', scanned[1]); history.replaceState(null, '', location.pathname); }
-  $('#login').hidden = !!session; $('#claim').hidden = !(session && code()); $('#sheet').hidden = true;
-  if (code()) $('#check').textContent = code().slice(-4).toUpperCase();
-  if (!session) { why(code() ? 'Sign in to link the car you scanned.' : 'Sign in to see where your car is and where it has been.'); return; }
-  if (!code()) refresh();
+function showCar() {
+  const box = $('#carfacts'), at = car.state?.position; box.replaceChildren(el('h2', car.name));
+  box.append(el('p', car.seen_at ? `Last heard ${ago(Date.parse(car.seen_at))}.` : 'Linked, but it hasn’t been online yet.'));
+  if (at) box.append(el('p', `Last position ${ago(at.time_ms)}.`));
+  box.append(el('p', 'Trips are saved in the car first and upload when it has internet.'));
 }
+
+const why = (text) => {
+  $('#sheet').hidden = true; $('#login').hidden = false; $('#why').textContent = text;
+  for (const e of document.querySelectorAll('#login label, #login .main')) e.hidden = !!session;
+  $('#first').hidden = $('#leave').hidden = !session;
+};
+const scanned = () => sessionStorage.getItem('code');
+/** Keeps the long key from a QR code. It may come from the address or from the camera. */
+function take(text) { const m = text.match(/#car=([0-9a-f]{48})$/); if (m) sessionStorage.setItem('code', m[1]); return !!m; }
+
+function start() {
+  // out of the address bar at once, so it isn't kept in the history or shared by accident
+  if (take(location.hash)) history.replaceState(null, '', location.pathname);
+  $('#login').hidden = !!session; $('#claim').hidden = true; $('#sheet').hidden = true;
+  if (!session) why(scanned() ? 'Sign in to link the car you scanned.' : 'Sign in to see where your car is and where it has been.');
+  else if (scanned()) linking(); else refresh();
+}
+
+/** The card for linking: with a scanned key it only asks to confirm, otherwise it offers the camera and the short code. */
+async function linking() {
+  const long = scanned(); clearTimeout(timer); sheet(false);
+  $('#sheet').hidden = true; $('#login').hidden = true; $('#claim').hidden = false; $('#claimwrong').textContent = '';
+  $('#checkrow').hidden = !long; $('#coderow').hidden = !!long; if (long) $('#check').textContent = long.slice(-4).toUpperCase();
+  $('#claimtitle').textContent = 'Link your car';
+  $('#claimwhy').textContent = long ? 'This car has no owner yet. Once it’s yours, nobody else can link it.' : 'In the car, open Boostline, then Settings. The code is under “Trips on your phone”.';
+  const [have] = await call('cars?select=name&limit=1').catch(() => []); if (!have) return;
+  $('#claimtitle').textContent = 'Link the unit again'; $('#carname').value = have.name;
+  $('#claimwhy').textContent = `For “${have.name}”, after Boostline was reinstalled in it. All trips stay, and only the newly linked unit can add to them. ${long ? '' : 'The code is in the car, under Settings, “Trips on your phone”.'}`;
+}
+$('#link').onclick = $('#first').onclick = linking;
+$('#notnow').onclick = () => { stopCamera(); sessionStorage.removeItem('code'); $('#claim').hidden = true; start(); };
+
+let camera = null;
+function stopCamera() { camera?.getTracks().forEach((t) => t.stop()); camera = null; $('#video').hidden = true; $('#scan').hidden = false; }
+$('#scan').onclick = async () => {
+  const video = $('#video'), wrong = $('#claimwrong'); wrong.textContent = '';
+  try { camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); } catch { wrong.textContent = 'The camera isn’t allowed for this page. Type the code instead.'; return; }
+  video.srcObject = camera; video.hidden = false; $('#scan').hidden = true; await video.play();
+  const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+  const look = () => {
+    if (!camera) return;
+    if (video.videoWidth) {
+      const k = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight)); c.width = video.videoWidth * k; c.height = video.videoHeight * k; g.drawImage(video, 0, 0, c.width, c.height);
+      const found = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+      if (found) { if (take(found.data)) { stopCamera(); linking(); return; } wrong.textContent = 'That’s a different QR code. Use the one on the car’s screen.'; }
+    }
+    setTimeout(look, 120);
+  };
+  look();
+};
+
 async function submit(form, alert, work) {
-  const b = form.querySelector('button'); b.disabled = true; alert.textContent = '';
+  const b = form.querySelector('.main'); b.disabled = true; alert.textContent = '';
   try { await work(); } catch (e) { alert.textContent = e.status === 400 ? 'That email and password don’t match.' : e.message; } finally { b.disabled = false; }
 }
 $('#login').onsubmit = (e) => { e.preventDefault(); submit(e.target, $('#wrong'), async () => { await auth('password', { email: $('#email').value, password: $('#password').value }); $('#password').value = ''; start(); }); };
 $('#claim').onsubmit = (e) => { e.preventDefault(); submit(e.target, $('#claimwrong'), async () => {
-  try { await call('rpc/claim_car', { method: 'POST', body: JSON.stringify({ car_key: code(), car_name: $('#carname').value }) }); } catch (x) { throw new Error(x.message); }
-  sessionStorage.removeItem('code'); start();
+  const long = scanned(), short = $('#code').value.replace(/[^A-Za-z0-9]/g, ''), car_name = $('#carname').value;
+  if (!long && short.length !== 8) throw new Error('The code has 8 letters and numbers.');
+  try { await (long ? call('rpc/claim_car', { method: 'POST', body: JSON.stringify({ car_key: long, car_name }) }) : call('rpc/claim_code', { method: 'POST', body: JSON.stringify({ link_code: short, car_name }) })); }
+  catch (x) { throw new Error(x.message); }
+  stopCamera(); sessionStorage.removeItem('code'); $('#code').value = ''; start();
 }); };
 addEventListener('hashchange', () => { if (location.hash) start(); });
 start();

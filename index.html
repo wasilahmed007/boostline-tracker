@@ -24,28 +24,38 @@
   <label>Password<input id="password" type="password" autocomplete="current-password" minlength="8" required></label>
   <p id="wrong" role="alert"></p>
   <button class="main">Sign in</button>
+  <button type="button" id="first" hidden>Link my car</button>
+  <button type="button" id="leave" hidden>Sign out</button>
 </form>
 
 <form id="claim" class="card" hidden>
-  <h1>Link this car</h1>
-  <p>The code you scanned belongs to a car that has no owner yet. Once it's yours, nobody else can link it.</p>
-  <p>The car's screen must show the letters <b id="check"></b>. If it doesn't, or you didn't scan a code in your own car, stop here.</p>
+  <h1 id="claimtitle">Link this car</h1>
+  <p id="claimwhy">The code you scanned belongs to a car that has no owner yet. Once it's yours, nobody else can link it.</p>
+  <p id="checkrow">The car's screen must show the letters <b id="check"></b>. If it doesn't, or you didn't scan a code in your own car, stop here.</p>
+  <div id="coderow">
+    <video id="video" playsinline muted hidden></video>
+    <button type="button" id="scan">Scan the code with the camera</button>
+    <label>Or type the code<input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="11" placeholder="ABCD 2345"></label>
+  </div>
   <label>Name<input id="carname" maxlength="40" value="My car" required></label>
   <p id="claimwrong" role="alert"></p>
   <button class="main">This is my car</button>
+  <button type="button" id="notnow">Not now</button>
 </form>
 
 <section id="sheet" hidden aria-label="Trips">
   <button id="grip" aria-label="Make the panel larger or smaller" aria-expanded="false"><i></i></button>
   <header id="now"></header>
   <div id="one" hidden></div>
-  <nav id="tabs"><button data-tab="trips" aria-pressed="true">Trips</button><button data-tab="service" aria-pressed="false">Service</button><button id="out">Sign out</button></nav>
+  <nav id="tabs"><button data-tab="trips" aria-pressed="true">Trips</button><button data-tab="service" aria-pressed="false">Service</button><button data-tab="car" aria-pressed="false">Car</button></nav>
   <div id="trips"></div>
   <div id="service" hidden></div>
+  <div id="car" hidden><div id="carfacts"></div><button id="link">Link a car or a reinstalled unit</button><button id="out">Sign out</button></div>
 </section>
 <button id="find" hidden aria-label="Show the car"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11zM9.500 10a2.500 2.500 0 1 0 5 0 2.500 2.500 0 1 0-5 0"/></svg></button>
 
 <script src="maplibre-gl.js"></script>
+<script src="jsqr.js"></script>
 <script src="config.js"></script>
 <script src="app.js" type="module"></script>
 </body>
