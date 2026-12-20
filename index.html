@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://hnrrchusowhbulmuzqjh.supabase.co https://tiles.openfreemap.org; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#eceeed" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151618" media="(prefers-color-scheme: dark)">
+<title>Boostline tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map" aria-label="Map"></div>
+
+<form id="login" class="card" hidden>
+  <h1>Boostline tracker</h1>
+  <p id="why">Sign in to see where your car is and where it has been.</p>
+  <label>Email<input id="email" type="email" autocomplete="username" required></label>
+  <label>Password<input id="password" type="password" autocomplete="current-password" minlength="8" required></label>
+  <p id="wrong" role="alert"></p>
+  <button class="main">Sign in</button>
+</form>
+
+<form id="claim" class="card" hidden>
+  <h1>Link this car</h1>
+  <p>The code you scanned belongs to a car that has no owner yet. Once it's yours, nobody else can link it.</p>
+  <p>The car's screen must show the letters <b id="check"></b>. If it doesn't, or you didn't scan a code in your own car, stop here.</p>
+  <label>Name<input id="carname" maxlength="40" value="My car" required></label>
+  <p id="claimwrong" role="alert"></p>
+  <button class="main">This is my car</button>
+</form>
+
+<section id="sheet" hidden aria-label="Trips">
+  <button id="grip" aria-label="Make the panel larger or smaller" aria-expanded="false"><i></i></button>
+  <header id="now"></header>
+  <div id="one" hidden></div>
+  <nav id="tabs"><button data-tab="trips" aria-pressed="true">Trips</button><button data-tab="service" aria-pressed="false">Service</button><button id="out">Sign out</button></nav>
+  <div id="trips"></div>
+  <div id="service" hidden></div>
+</section>
+<button id="find" hidden aria-label="Show the car"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11zM9.500 10a2.500 2.500 0 1 0 5 0 2.500 2.500 0 1 0-5 0"/></svg></button>
+
+<script src="maplibre-gl.js"></script>
+<script src="config.js"></script>
+<script src="app.js" type="module"></script>
+</body>
+</html>
